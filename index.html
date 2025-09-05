@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    ...
+    <title>App Score Calculator</title>
+    <style>
+      ...
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>APP Score Hesaplayıcı</h1>
+      <form id="calc-form">
+        <label for="scopus_id">Scopus ID</label>
+        <input id="scopus_id" name="scopus_id" type="text" placeholder="Örn: 55537877400" />
+
+        <label for="file" style="margin-top:12px">Articles içeren Excel (isteğe bağlı)</label>
+        <input id="file" name="file" type="file" accept=".xlsx,.xls,.csv" />
+
+        <button id="submit" type="submit">Hesapla</button>
+      </form>
+
+      <div id="output" class="result" hidden></div>
+
+      <div id="summary" class="result" hidden>
+        <h2>APP Özeti</h2>
+        <table id="summary-table"></table>
+      </div>
+
+      <div id="details" class="result" hidden>
+        <h2>APP Detay (ilk 50)</h2>
+        <table id="details-table"></table>
+      </div>
+
+      <div id="download" class="result" hidden>
+        <a id="download-link" href="#" download>Oluşturulan Excel'i indir</a>
+      </div>
+    </div>
+
+    <script>
+      const form = document.getElementById('calc-form');
+      const output = document.getElementById('output');
+      const submit = document.getElementById('submit');
+      const summaryDiv = document.getElementById('summary');
+      const detailsDiv = document.getElementById('details');
+      const summaryTable = document.getElementById('summary-table');
+      const detailsTable = document.getElementById('details-table');
+      const downloadDiv = document.getElementById('download');
+      const downloadLink = document.getElementById('download-link');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        submit.disabled = true;
+        output.hidden = true;
+        summaryDiv.hidden = true;
+        detailsDiv.hidden = true;
+        downloadDiv.hidden = true;
+        output.classList.remove('error');
+        output.textContent = '';
+        try {
+          const formData = new FormData(form);
+          const res = await fetch('/calculate', { method: 'POST', body: formData });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Bilinmeyen hata');
+          output.textContent = 'Hesaplama tamamlandı.';
+          output.hidden = false;
+
+          summaryTable.innerHTML = '';
+          const sumRows = data.summary || [];
+          if (sumRows.length) {
+            const header = document.createElement('tr');
+            header.innerHTML = '<th>Year</th><th>APP</th>';
+            summaryTable.appendChild(header);
+            for (const r of sumRows) {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${r.Year}</td><td>${r.APP}</td>`;
+              summaryTable.appendChild(tr);
+            }
+            summaryDiv.hidden = false;
+          }
+
+          detailsTable.innerHTML = '';
+          const detRows = data.details_preview || [];
+          if (detRows.length) {
+            const cols = Object.keys(detRows[0]);
+            const thead = document.createElement('tr');
+            thead.innerHTML = cols.map(c => `<th>${c}</th>`).join('');
+            detailsTable.appendChild(thead);
+            for (const r of detRows) {
+              const tr = document.createElement('tr');
+              tr.innerHTML = cols.map(c => `<td>${r[c] ?? ''}</td>`).join('');
+              detailsTable.appendChild(tr);
+            }
+            detailsDiv.hidden = false;
+          }
+
+          if (data.download_path) {
+            downloadLink.href = `/download?path=${encodeURIComponent(data.download_path)}`;
+            downloadLink.textContent = `${data.filename} indir`;
+            downloadDiv.hidden = false;
+          }
+        } catch (err) {
+          output.textContent = err.message;
+          output.classList.add('error');
+          output.hidden = false;
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
